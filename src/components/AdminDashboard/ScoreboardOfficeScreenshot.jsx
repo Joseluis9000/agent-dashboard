@@ -159,7 +159,7 @@ function ScreenshotHeader({ snapshot, totals, title, logoSrc }) {
   );
 }
 
-export default function ScoreboardOfficeScreenshot({ data, region, logoSrc }) {
+export default function ScoreboardOfficeScreenshot({ data, region, logoSrc, scopeLabel }) {
   const { snapshot, offices = [], agents = [] } = data;
   if (!snapshot) return null;
 
@@ -176,7 +176,8 @@ export default function ScoreboardOfficeScreenshot({ data, region, logoSrc }) {
   const orderedGroups = [...regionOrder.filter((name) => groups.has(name)),
     ...[...groups.keys()].filter((name) => !regionOrder.includes(name)).sort()];
   const totals = boardTotals(snapshot, scopedOffices, selectedRegion);
-  const title = selectedRegion ? `${regionLabel(selectedRegion)} Scoreboard` : 'G&P Scoreboard';
+  const label = scopeLabel || (selectedRegion ? regionLabel(selectedRegion) : '');
+  const title = label ? `${label} Scoreboard` : 'G&P Scoreboard';
 
   return (
     <section className={styles.board} aria-label="G&P office scoreboard screenshot">
@@ -215,7 +216,7 @@ export default function ScoreboardOfficeScreenshot({ data, region, logoSrc }) {
   );
 }
 
-export function ScoreboardAgentScreenshot({ data, region }) {
+export function ScoreboardAgentScreenshot({ data, region, scopeLabel }) {
   const { snapshot, offices = [], agents = [] } = data;
   if (!snapshot) return null;
 
@@ -224,16 +225,17 @@ export function ScoreboardAgentScreenshot({ data, region }) {
     ? getScreenshotOffices(offices).filter((row) => row.region === selectedRegion)
     : [];
   const sortedAgents = sortScores(agentScores(agents, selectedRegion));
-  const rowsPerCard = Math.max(1, Math.ceil(sortedAgents.length / 3));
+  const rowsPerCard = Math.max(1, Math.ceil(sortedAgents.length / 4));
   const cards = [];
   for (let start = 0; start < sortedAgents.length; start += rowsPerCard) {
     cards.push(sortedAgents.slice(start, start + rowsPerCard));
   }
 
-  const title = selectedRegion ? `${regionLabel(selectedRegion)} Agent Scoreboard` : 'G&P Agent Scoreboard';
+  const label = scopeLabel || (selectedRegion ? regionLabel(selectedRegion) : '');
+  const title = label ? `${label} Agent Scoreboard` : 'G&P Agent Scoreboard';
 
   return (
-    <section className={styles.board} aria-label="G&P agent scoreboard screenshot">
+    <section className={`${styles.board} ${styles.agentBoard}`} aria-label="G&P agent scoreboard screenshot">
       <ScreenshotHeader snapshot={snapshot} totals={boardTotals(snapshot, availableOffices, selectedRegion)} title={title} />
       <p className={styles.agentCount}>
         {number.format(sortedAgents.length)} agent {sortedAgents.length === 1 ? 'entry' : 'entries'}

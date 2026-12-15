@@ -3,6 +3,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../AuthContext';
 import styles from './RegionalDashboard.module.css';
+import ScoreboardOfficeScreenshot, { ScoreboardAgentScreenshot } from '../../components/AdminDashboard/ScoreboardOfficeScreenshot';
+import screenshotStyles from '../../components/AdminDashboard/ScoreboardOfficeScreenshot.module.css';
 import { getAssignedRegions, isRegionManager } from '../../utils/regionAccess';
 
 
@@ -1061,6 +1063,8 @@ function ScoreboardModal({ data, region, activeRegions, isTerritoryManager, scop
   const isRegion = scope === 'region';
   const [screenshotMode, setScreenshotMode] = useState(false);
   const [screenshotView, setScreenshotView] = useState('offices');
+  const ScreenshotBoard = screenshotView === 'agents' ? ScoreboardAgentScreenshot : ScoreboardOfficeScreenshot;
+  const isAgentScreenshot = screenshotMode && screenshotView === 'agents';
 
   const scopedOffices = useMemo(
     () => isRegion ? data.offices.filter((row) => activeRegions.includes(normalizeRegion(row.region))) : data.offices,
@@ -1098,19 +1102,24 @@ function ScoreboardModal({ data, region, activeRegions, isTerritoryManager, scop
     [scopedAgents]
   );
 
-  const screenshotAgentColumns = useMemo(() => {
-    const columnCount = 3;
-    const perColumn = Math.max(1, Math.ceil(sortedScopedAgents.length / columnCount));
-    return Array.from({ length: columnCount }, (_, index) =>
-      sortedScopedAgents.slice(index * perColumn, (index + 1) * perColumn)
-    ).filter((rows) => rows.length);
-  }, [sortedScopedAgents]);
-
   if (!snapshot) return null;
+
+  const screenshotData = isRegion ? {
+    ...data,
+    offices: scopedOffices,
+    agents: scopedAgents,
+    regions: scopedRegions,
+    snapshot: {
+      ...snapshot,
+      company_nb: scopedNb,
+      company_broker_fee: scopedBf,
+      company_avg_broker_fee: scopedAvg,
+    },
+  } : data;
 
   return (
     <div className={`${styles.modalBackdrop} ${screenshotMode ? styles.screenshotBackdrop : ''}`} role="presentation" onMouseDown={onClose}>
-      <div className={`${styles.scoreboardModal} ${screenshotMode ? styles.scoreboardScreenshotMode : ''}`} role="dialog" aria-modal="true" aria-label="Daily G&P Scoreboard" onMouseDown={(event) => event.stopPropagation()}>
+      <div className={`${styles.scoreboardModal} ${screenshotMode ? styles.scoreboardScreenshotMode : ''} ${isAgentScreenshot ? screenshotStyles.agentScreenshotModal : ''}`} role="dialog" aria-modal="true" aria-label="Daily G&P Scoreboard" onMouseDown={(event) => event.stopPropagation()}>
         <div className={styles.scoreboardModalHeader}>
           <div>
             <p className={styles.scoreboardModalEyebrow}>DAILY G&amp;P SCOREBOARD</p>
@@ -1139,19 +1148,23 @@ function ScoreboardModal({ data, region, activeRegions, isTerritoryManager, scop
           </div>
         )}
 
-        <div className={styles.scoreboardModalBody}>
-          <div className={styles.scoreboardShareHeader}>
-            <div>
-              <strong>{isRegion ? `${region} G&P SCOREBOARD` : 'G&P COMPANY SCOREBOARD'}</strong>
-              <span>{new Date(`${snapshot.report_date}T12:00:00`).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}</span>
+        <div className={`${styles.scoreboardModalBody} ${isAgentScreenshot ? screenshotStyles.agentScreenshotBody : ''}`}>
+          {screenshotMode ? (
+            <ScreenshotBoard data={screenshotData} scopeLabel={isRegion ? region || (isTerritoryManager ? 'My Territory' : 'My Region') : undefined} />
+          ) : (
+            <div className={styles.scoreboardShareHeader}>
+              <div>
+                <strong>{isRegion ? `${region} G&P SCOREBOARD` : 'G&P COMPANY SCOREBOARD'}</strong>
+                <span>{new Date(`${snapshot.report_date}T12:00:00`).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}</span>
+              </div>
+              <div>
+                <span>Scoreboard as of</span>
+                <strong>{new Date(snapshot.scoreboard_as_of).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</strong>
+              </div>
             </div>
-            <div>
-              <span>Scoreboard as of</span>
-              <strong>{new Date(snapshot.scoreboard_as_of).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</strong>
-            </div>
-          </div>
+          )}
 
-          {(!screenshotMode || screenshotView === 'offices') && (
+          {!screenshotMode && (
             <>
               <div className={styles.scoreboardTitleBand}>
                 <strong>{isRegion ? `${region} SCOREBOARD` : 'G&P COMPANY SCOREBOARD'}</strong>
@@ -1172,71 +1185,33 @@ function ScoreboardModal({ data, region, activeRegions, isTerritoryManager, scop
                   })}
                 </div>
 
-                {!screenshotMode && (
-                  <div className={styles.scoreboardLeadersColumn}>
-                    <ScoreboardRanking title="TOP 5 OFFICES" rows={topOffices} labelKey="office" />
-                    <ScoreboardRanking title="TOP 5 AGENTS" rows={topAgents} labelKey="agent_name" sublabelKey="office" />
-                  </div>
-                )}
-              </div>
-
-              {screenshotMode && (
-                <div className={styles.scoreboardScreenshotFooter}>
-                  <section className={styles.scoreboardGrandTotal}>
-                    <div className={styles.scoreboardGrandTotalTitle}>G&amp;P TOTAL:</div>
-                    <div className={styles.scoreboardGrandTotalMetrics}>
-                      <div><span>NB</span><strong>{formatNumber(isRegion ? scopedNb : snapshot.company_nb)}</strong></div>
-                      <div><span>BF</span><strong>{formatCurrency(isRegion ? scopedBf : snapshot.company_broker_fee)}</strong></div>
-                      <div><span>AVG</span><strong>{formatCurrency(isRegion ? scopedAvg : snapshot.company_avg_broker_fee)}</strong></div>
-                    </div>
-                  </section>
+                <div className={styles.scoreboardLeadersColumn}>
                   <ScoreboardRanking title="TOP 5 OFFICES" rows={topOffices} labelKey="office" />
                   <ScoreboardRanking title="TOP 5 AGENTS" rows={topAgents} labelKey="agent_name" sublabelKey="office" />
                 </div>
-              )}
+              </div>
             </>
           )}
 
-          {(!screenshotMode || screenshotView === 'agents') && (
-            <section className={`${styles.agentScoreboardSection} ${screenshotMode ? styles.agentScreenshotBoard : ''}`}>
+          {!screenshotMode && (
+            <section className={styles.agentScoreboardSection}>
               <div className={styles.agentScoreboardHeader}>
                 <strong>{isRegion ? `${region} AGENTS` : 'G&P AGENT SCOREBOARD'}</strong>
                 <span>{scopedAgents.length} agents with activity</span>
               </div>
 
-              {screenshotMode ? (
-                <div className={styles.agentScreenshotLayout}>
-                  <div className={styles.agentScreenshotColumns}>
-                    {screenshotAgentColumns.map((column, columnIndex) => (
-                      <div className={styles.agentScreenshotColumn} key={`agent-column-${columnIndex}`}>
-                        <div className={styles.agentScreenshotHeader}><span>Agent</span><span>NB</span><span>BF</span><span>AVG</span></div>
-                        {column.map((agent) => (
-                          <div className={styles.agentScreenshotRow} key={`${agent.agent_key}-${agent.office}`}>
-                            <strong>{agent.agent_name}</strong>
-                            <span>{formatNumber(agent.nb)}</span>
-                            <span>{formatCurrency(agent.broker_fee, 0)}</span>
-                            <span>{formatCurrency(agent.avg_broker_fee, 0)}</span>
-                          </div>
-                        ))}
-                      </div>
-                    ))}
+              <div className={styles.agentScoreboardTable}>
+                <div className={styles.scoreboardTableHeader}><span>Agent</span><span>Office</span><span>NB</span><span>BF</span><span>AVG</span></div>
+                {sortedScopedAgents.map((agent) => (
+                  <div className={styles.scoreboardTableRow} key={`${agent.agent_key}-${agent.office}`}>
+                    <strong>{agent.agent_name}</strong>
+                    <span>{agent.office}</span>
+                    <span>{formatNumber(agent.nb)}</span>
+                    <span>{formatCurrency(agent.broker_fee)}</span>
+                    <span>{formatCurrency(agent.avg_broker_fee)}</span>
                   </div>
-                  <ScoreboardRanking title="TOP 5 AGENTS" rows={topAgents} labelKey="agent_name" sublabelKey="office" />
-                </div>
-              ) : (
-                <div className={styles.agentScoreboardTable}>
-                  <div className={styles.scoreboardTableHeader}><span>Agent</span><span>Office</span><span>NB</span><span>BF</span><span>AVG</span></div>
-                  {sortedScopedAgents.map((agent) => (
-                    <div className={styles.scoreboardTableRow} key={`${agent.agent_key}-${agent.office}`}>
-                      <strong>{agent.agent_name}</strong>
-                      <span>{agent.office}</span>
-                      <span>{formatNumber(agent.nb)}</span>
-                      <span>{formatCurrency(agent.broker_fee)}</span>
-                      <span>{formatCurrency(agent.avg_broker_fee)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+                ))}
+              </div>
             </section>
           )}
         </div>
